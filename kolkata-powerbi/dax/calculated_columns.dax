@@ -1,0 +1,148 @@
+// ============================================================
+// CALCULATED COLUMNS — Kolkata Smart City Traffic Dashboard
+// Add these in Power BI Desktop:
+// Table Tools → New Column (while the table is selected)
+// ============================================================
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 1: Hour (numeric 0–23)
+// Used for: Peak hour heatmap, hourly charts
+// Best added in Power Query as: = Time.Hour([Time])
+// Or as a DAX column:
+// ────────────────────────────────────────────────────────────
+
+Hour =
+HOUR(kolkata_traffic_analytics[Time])
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 2: Peak Flag
+// Used for: Peak vs Off-Peak donut chart
+// ────────────────────────────────────────────────────────────
+
+Peak_Flag =
+IF(
+    kolkata_traffic_analytics[Hour] >= 8 && kolkata_traffic_analytics[Hour] <= 11
+    || kolkata_traffic_analytics[Hour] >= 17 && kolkata_traffic_analytics[Hour] <= 21,
+    "Peak",
+    "Off-Peak"
+)
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 3: Month Number (for correct sort order)
+// ────────────────────────────────────────────────────────────
+
+Month_Num =
+MONTH(kolkata_traffic_analytics[Date])
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 4: Month Year label
+// ────────────────────────────────────────────────────────────
+
+MonthYear =
+FORMAT(kolkata_traffic_analytics[Date], "MMM YYYY")
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 5: Year
+// ────────────────────────────────────────────────────────────
+
+Year =
+YEAR(kolkata_traffic_analytics[Date])
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 6: Quarter
+// ────────────────────────────────────────────────────────────
+
+Quarter =
+"Q" & QUARTER(kolkata_traffic_analytics[Date])
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 7: Time Slot (readable bucket)
+// Used for: Labelling on charts instead of raw hour
+// ────────────────────────────────────────────────────────────
+
+Time_Slot =
+SWITCH(
+    TRUE(),
+    kolkata_traffic_analytics[Hour] >= 0  && kolkata_traffic_analytics[Hour] <= 5,  "Late Night (0–5)",
+    kolkata_traffic_analytics[Hour] >= 6  && kolkata_traffic_analytics[Hour] <= 7,  "Early Morning (6–7)",
+    kolkata_traffic_analytics[Hour] >= 8  && kolkata_traffic_analytics[Hour] <= 11, "Morning Peak (8–11)",
+    kolkata_traffic_analytics[Hour] >= 12 && kolkata_traffic_analytics[Hour] <= 16, "Afternoon (12–16)",
+    kolkata_traffic_analytics[Hour] >= 17 && kolkata_traffic_analytics[Hour] <= 21, "Evening Peak (17–21)",
+    "Night (22–23)"
+)
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 8: Zone Type (categorise locations)
+// ────────────────────────────────────────────────────────────
+
+Zone_Type =
+SWITCH(
+    kolkata_traffic_analytics[Location],
+    "Salt Lake Sector V",   "Business",
+    "New Town Rajarhat",    "Business",
+    "Esplanade",            "Business/Commercial",
+    "Central Avenue",       "Business/Commercial",
+    "College Street",       "Educational",
+    "Jadavpur",             "Educational",
+    "Park Street",          "Mall/Tourist",
+    "Gariahat",             "Mall/Tourist",
+    "Science City",         "Mall/Tourist",
+    "Howrah Bridge",        "Transit Hub",
+    "Dum Dum Airport Road", "Transit Hub",
+    "Barasat Highway",      "Highway",
+    "EM Bypass",            "Highway",
+    "Tollygunge",           "Residential",
+    "Ballygunge",           "Residential",
+    "Dhakuria",             "Residential",
+    "Shyambazar",           "Residential",
+    "Behala Chowrasta",     "Residential",
+    "Kasba",                "Residential",
+    "Garia Station Road",   "Transit Hub",
+    "Rashbehari Connector", "Connector Road",
+    "Ruby Hospital Crossing","Healthcare",
+    "Ultadanga",            "Residential",
+    "Other"
+)
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 9: Congestion Sort Order
+// Used to sort Congestion_Level correctly (Low→Severe)
+// ────────────────────────────────────────────────────────────
+
+Congestion_Sort =
+SWITCH(
+    kolkata_traffic_analytics[Congestion_Level],
+    "Low",    1,
+    "Medium", 2,
+    "High",   3,
+    "Severe", 4,
+    0
+)
+
+
+// ────────────────────────────────────────────────────────────
+// COLUMN 10: Season
+// ────────────────────────────────────────────────────────────
+
+Season =
+SWITCH(
+    TRUE(),
+    kolkata_traffic_analytics[Month_Num] IN {12, 1, 2},  "Winter",
+    kolkata_traffic_analytics[Month_Num] IN {3, 4, 5},   "Summer",
+    kolkata_traffic_analytics[Month_Num] IN {6, 7, 8, 9},"Monsoon",
+    "Post-Monsoon"
+)
+
+
+// ────────────────────────────────────────────────────────────
+// END OF CALCULATED COLUMNS
+// ────────────────────────────────────────────────────────────

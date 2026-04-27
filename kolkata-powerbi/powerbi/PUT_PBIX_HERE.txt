@@ -1,0 +1,6 @@
+After building the dashboard in Power BI Desktop:
+  1. File → Save As → kolkata_traffic_dashboard.pbix
+  2. Place the .pbix file in this folder
+  3. Commit and push to GitHub
+
+See docs/setup_guide.md for full build instructions.

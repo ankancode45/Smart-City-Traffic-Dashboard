@@ -1,0 +1,241 @@
+// ============================================================
+// DAX MEASURES — Kolkata Smart City Traffic Dashboard
+// Copy each measure into Power BI: Home → New Measure
+// Table name: kolkata_traffic_analytics
+// ============================================================
+
+
+// ────────────────────────────────────────────────────────────
+// SECTION 1: CORE KPI MEASURES
+// ────────────────────────────────────────────────────────────
+
+Total Accidents =
+SUM(kolkata_traffic_analytics[Accident_Count])
+
+
+Avg Vehicle Count =
+AVERAGE(kolkata_traffic_analytics[Vehicle_Count])
+
+
+Avg Speed Kmph =
+AVERAGE(kolkata_traffic_analytics[Average_Speed_Kmph])
+
+
+Total Records =
+COUNTROWS(kolkata_traffic_analytics)
+
+
+// ────────────────────────────────────────────────────────────
+// SECTION 2: CONGESTION MEASURES
+// ────────────────────────────────────────────────────────────
+
+Severe Congestion % =
+DIVIDE(
+    COUNTROWS(
+        FILTER(
+            kolkata_traffic_analytics,
+            kolkata_traffic_analytics[Congestion_Level] = "Severe"
+        )
+    ),
+    COUNTROWS(kolkata_traffic_analytics)
+) * 100
+
+
+High Or Severe % =
+DIVIDE(
+    COUNTROWS(
+        FILTER(
+            kolkata_traffic_analytics,
+            kolkata_traffic_analytics[Congestion_Level] IN {"High", "Severe"}
+        )
+    ),
+    COUNTROWS(kolkata_traffic_analytics)
+) * 100
+
+
+Congestion Score =
+VAR SevereCount =
+    COUNTROWS(FILTER(kolkata_traffic_analytics, kolkata_traffic_analytics[Congestion_Level] = "Severe"))
+VAR HighCount =
+    COUNTROWS(FILTER(kolkata_traffic_analytics, kolkata_traffic_analytics[Congestion_Level] = "High"))
+VAR MedCount =
+    COUNTROWS(FILTER(kolkata_traffic_analytics, kolkata_traffic_analytics[Congestion_Level] = "Medium"))
+VAR LowCount =
+    COUNTROWS(FILTER(kolkata_traffic_analytics, kolkata_traffic_analytics[Congestion_Level] = "Low"))
+VAR Total = COUNTROWS(kolkata_traffic_analytics)
+RETURN
+DIVIDE((SevereCount * 4) + (HighCount * 3) + (MedCount * 2) + (LowCount * 1), Total)
+
+
+// ────────────────────────────────────────────────────────────
+// SECTION 3: ACCIDENT MEASURES
+// ────────────────────────────────────────────────────────────
+
+Accident Rate per 100 =
+DIVIDE([Total Accidents], COUNTROWS(kolkata_traffic_analytics)) * 100
+
+
+Max Accidents in Location =
+MAXX(
+    VALUES(kolkata_traffic_analytics[Location]),
+    CALCULATE(SUM(kolkata_traffic_analytics[Accident_Count]))
+)
+
+
+Accident Risk Level =
+VAR Rate = [Accident Rate per 100]
+RETURN
+SWITCH(
+    TRUE(),
+    Rate >= 25, "🔴 Very High",
+    Rate >= 15, "🟠 High",
+    Rate >= 8,  "🟡 Medium",
+    "🟢 Low"
+)
+
+
+// ────────────────────────────────────────────────────────────
+// SECTION 4: PEAK HOUR MEASURES
+// ────────────────────────────────────────────────────────────
+
+// NOTE: First create a calculated column named "Hour" in Power Query:
+// Add Column → Custom Column → formula: = Time.Hour([Time])
+
+Peak Hour Records =
+COUNTROWS(
+    FILTER(
+        kolkata_traffic_analytics,
+        kolkata_traffic_analytics[Hour] >= 8 && kolkata_traffic_analytics[Hour] <= 11
+        || kolkata_traffic_analytics[Hour] >= 17 && kolkata_traffic_analytics[Hour] <= 21
+    )
+)
+
+
+Peak Hour % =
+DIVIDE([Peak Hour Records], COUNTROWS(kolkata_traffic_analytics)) * 100
+
+
+Avg Speed Peak Hours =
+CALCULATE(
+    AVERAGE(kolkata_traffic_analytics[Average_Speed_Kmph]),
+    kolkata_traffic_analytics[Hour] >= 8 && kolkata_traffic_analytics[Hour] <= 11
+    || kolkata_traffic_analytics[Hour] >= 17 && kolkata_traffic_analytics[Hour] <= 21
+)
+
+
+Avg Speed Off Peak =
+CALCULATE(
+    AVERAGE(kolkata_traffic_analytics[Average_Speed_Kmph]),
+    NOT (
+        kolkata_traffic_analytics[Hour] >= 8 && kolkata_traffic_analytics[Hour] <= 11
+        || kolkata_traffic_analytics[Hour] >= 17 && kolkata_traffic_analytics[Hour] <= 21
+    )
+)
+
+
+Speed Drop During Peak % =
+DIVIDE([Avg Speed Off Peak] - [Avg Speed Peak Hours], [Avg Speed Off Peak]) * 100
+
+
+// ────────────────────────────────────────────────────────────
+// SECTION 5: WEATHER MEASURES
+// ────────────────────────────────────────────────────────────
+
+Rainy Or Worse Records =
+COUNTROWS(
+    FILTER(
+        kolkata_traffic_analytics,
+        kolkata_traffic_analytics[Weather] IN {"Rainy", "Foggy", "Stormy"}
+    )
+)
+
+
+Bad Weather Accident Rate =
+CALCULATE(
+    [Accident Rate per 100],
+    kolkata_traffic_analytics[Weather] IN {"Rainy", "Foggy", "Stormy"}
+)
+
+
+Clear Weather Accident Rate =
+CALCULATE(
+    [Accident Rate per 100],
+    kolkata_traffic_analytics[Weather] = "Clear"
+)
+
+
+Weather Risk Multiplier =
+DIVIDE([Bad Weather Accident Rate], [Clear Weather Accident Rate])
+
+
+// ────────────────────────────────────────────────────────────
+// SECTION 6: WEEKEND vs WEEKDAY
+// ────────────────────────────────────────────────────────────
+
+Avg Vehicles Weekday =
+CALCULATE(
+    AVERAGE(kolkata_traffic_analytics[Vehicle_Count]),
+    kolkata_traffic_analytics[Day_Type] = "Weekday"
+)
+
+
+Avg Vehicles Weekend =
+CALCULATE(
+    AVERAGE(kolkata_traffic_analytics[Vehicle_Count]),
+    kolkata_traffic_analytics[Day_Type] = "Weekend"
+)
+
+
+Weekend Traffic Change % =
+DIVIDE([Avg Vehicles Weekend] - [Avg Vehicles Weekday], [Avg Vehicles Weekday]) * 100
+
+
+// ────────────────────────────────────────────────────────────
+// SECTION 7: SIGNAL IMPACT MEASURES
+// ────────────────────────────────────────────────────────────
+
+Avg Speed Red Signal =
+CALCULATE(
+    AVERAGE(kolkata_traffic_analytics[Average_Speed_Kmph]),
+    kolkata_traffic_analytics[Traffic_Signal_Status] = "Red"
+)
+
+
+Avg Speed Green Signal =
+CALCULATE(
+    AVERAGE(kolkata_traffic_analytics[Average_Speed_Kmph]),
+    kolkata_traffic_analytics[Traffic_Signal_Status] = "Green"
+)
+
+
+Signal Efficiency Score =
+DIVIDE([Avg Speed Green Signal], [Avg Speed Red Signal])
+
+
+// ────────────────────────────────────────────────────────────
+// SECTION 8: LOCATION RANKING
+// ────────────────────────────────────────────────────────────
+
+Location Accident Rank =
+RANKX(
+    ALL(kolkata_traffic_analytics[Location]),
+    CALCULATE(SUM(kolkata_traffic_analytics[Accident_Count])),
+    ,
+    DESC,
+    DENSE
+)
+
+
+Location Congestion Rank =
+RANKX(
+    ALL(kolkata_traffic_analytics[Location]),
+    [Severe Congestion %],
+    ,
+    DESC,
+    DENSE
+)
+
+
+// ────────────────────────────────────────────────────────────
+// END OF MEASURES
+// ────────────────────────────────────────────────────────────
